@@ -80,6 +80,7 @@ label{display:block;font-size:12px;color:var(--muted);margin:0 0 5px 2px}
 .badge.almeer{background:#0a2530;color:#67e8f9}
 .badge.haji{background:#2a1a05;color:#fbbf24}
 .badge.e69{background:#1a052a;color:#d8b4fe}
+.badge.akram{background:#2a1205;color:#fdba74}
 .badge.dividend{background:#052a1a;color:#6ee7b7}
 .badge.usainvest{background:#05122a;color:#93c5fd}
 .badge.remit{background:#2a0518;color:#f9a8d4}
@@ -275,6 +276,7 @@ let pkrExpData=[]; let pkrFundData=[];
 let riyalExpData=[]; let riyalFundData=[];
 let hajiExpData=[]; let hajiFundData=[];
 let e69ExpData=[]; let e69FundData=[];
+let akramExpData=[]; let akramFundData=[];
 const BUY_PROFILES=['Majid','Ali','Hassan','Talib','Kaleem','Prince','SP','usmanuae','tanveeruae','uae'];
 const BUY_FIRMS=['Topstep','Tradeify','Lucid','FundedNext','FundedSeat'];
 const BUY_RATE_PER_ACC=250; const BUY_ACCS_PER_FIRM=5;
@@ -457,6 +459,7 @@ function pdfMonthlyExp(o){
 function pdfPkr(){pdfMonthlyExp({data:pkrExpData,funds:pkrFundData,searchId:'pkrSearch',monthId:'pkrMonth',section:'PKR Monthly Expenses (Suh)',cur:'Rs',file:'majid-ali-pkr-expenses'});}
 function pdfRiyal(){pdfMonthlyExp({data:riyalExpData,funds:riyalFundData,searchId:'riSearch',monthId:'riMonth',section:'Riyal Monthly Expenses (Ali)',cur:'SAR',file:'majid-ali-riyal-expenses'});}
 function pdfHaji(){pdfMonthlyExp({data:hajiExpData,funds:hajiFundData,searchId:'hajiSearch',monthId:'hajiMonth',section:'Haji Monthly Expenses (Haji Saqib)',cur:'Rs',file:'majid-ali-haji-expenses'});}
+function pdfAkram(){pdfMonthlyExp({data:akramExpData,funds:akramFundData,searchId:'akSearch',monthId:'akMonth',section:'Akram Monthly Expenses (Akram Bahrain)',cur:'Rs',file:'majid-ali-akram-expenses'});}
 function pdfE69(){pdfMonthlyExp({data:e69ExpData,funds:e69FundData,searchId:'e69Search',monthId:'e69Month',section:'E69 Monthly Expenses',cur:'Rs',file:'majid-ali-e69-expenses'});}
 function pdfAlmeer(){
   const q=(($('alSearch')||{}).value||'').toLowerCase();
@@ -520,6 +523,7 @@ function csvMonthlyExp(o){
 function csvPkr(){csvMonthlyExp({data:pkrExpData,funds:pkrFundData,searchId:'pkrSearch',monthId:'pkrMonth',file:'pkr-expenses'});}
 function csvRiyal(){csvMonthlyExp({data:riyalExpData,funds:riyalFundData,searchId:'riSearch',monthId:'riMonth',file:'riyal-expenses'});}
 function csvHaji(){csvMonthlyExp({data:hajiExpData,funds:hajiFundData,searchId:'hajiSearch',monthId:'hajiMonth',file:'haji-expenses'});}
+function csvAkram(){csvMonthlyExp({data:akramExpData,funds:akramFundData,searchId:'akSearch',monthId:'akMonth',file:'akram-expenses'});}
 function csvE69(){csvMonthlyExp({data:e69ExpData,funds:e69FundData,searchId:'e69Search',monthId:'e69Month',file:'e69-expenses'});}
 function csvAlmeer(){
   const q=(($('alSearch')||{}).value||'').toLowerCase();
@@ -574,6 +578,8 @@ async function backup(){
     ['haji_expenses','haji-expenses',['entry_date','category','amount','notes']],
     ['e69_funds','e69-funds',['fund_date','amount','notes']],
     ['e69_expenses','e69-expenses',['entry_date','category','amount','notes']],
+    ['akram_funds','akram-funds',['fund_date','amount','notes']],
+    ['akram_expenses','akram-expenses',['entry_date','category','amount','notes']],
     ['dividend_entries','dividends',['received_date','company','amount','person','profile','bank']],
     ['dividend_persons','dividend-persons',['name','profile','active']],
     ['usa_investments','usa-investments',['invest_date','exchange','amount','person','notes']],
@@ -674,6 +680,7 @@ const NAV = [
   {k:'payouts',  label:'Payouts',  ic:'💰',roles:['admin','payout']},
   {k:'equity',   label:'Equity',   ic:'💹',roles:['admin','equity']},
   {k:'pkrexp',   label:'PKR Expenses',ic:'🧾',roles:['admin','pkr']},
+  {k:'akramexp', label:'Akram Expenses',ic:'🧾',roles:['admin','akram']},
   {k:'riyalexp', label:'Riyal Expenses',ic:'💵',roles:['admin','riyal']},
   {k:'hajiexp',  label:'Haji Expenses',ic:'🧾',roles:['admin','haji']},
   {k:'e69exp',   label:'E69 Expenses',ic:'🧾',roles:['admin','e69']},
@@ -711,7 +718,7 @@ function go(k){
   document.querySelectorAll('.nav a').forEach(a=>a.classList.toggle('active',a.dataset.k===k));
   document.querySelector('.sidebar').classList.remove('open');
   ({dashboard:pageDashboard,alerts:pageAlerts,expenses:pageExpenses,funds:pageFunds,payouts:pagePayouts,
-    reports:pageReports,users:pageUsers,activity:pageActivity,equity:pageEquity,pkrexp:pagePkr,riyalexp:pageRiyal,readybuy:pageBuy,psxstocks:pagePsxStocks,usastocks:pageUsaStocks,almeerpsx:pageAlmeer,hajiexp:pageHaji,e69exp:pageE69,dividend:pageDividend,usainv:pageUsaInv,remit:pageRemit,
+    reports:pageReports,users:pageUsers,activity:pageActivity,equity:pageEquity,pkrexp:pagePkr,akramexp:pageAkram,riyalexp:pageRiyal,readybuy:pageBuy,psxstocks:pagePsxStocks,usastocks:pageUsaStocks,almeerpsx:pageAlmeer,hajiexp:pageHaji,e69exp:pageE69,dividend:pageDividend,usainv:pageUsaInv,remit:pageRemit,
     simdash:()=>simPageDashboard(),simall:()=>simPageAll(),simupcoming:()=>simPageUpcoming(),simrenewals:()=>simPageRenewals(),simexpenses:()=>simPageExpenses(),simsettings:()=>simPageSettings()}[k])();
 }
 
@@ -1146,7 +1153,7 @@ async function pageUsers(){
       <td>${u.active?'<span class="pill paid">active</span>':'<span class="pill pending">disabled</span>'}</td>
       <td style="white-space:nowrap">
         <select ${isAdm?'disabled title="Admin role is locked"':''} onchange="setRole('${u.id}',this.value)" style="width:auto;display:inline-block;padding:5px 8px">
-          ${['pending','admin','expense','payout','equity','pkr','riyal','futures','hedge','stocks','almeer','haji','e69','dividend','usainvest','remit','sim'].map(r=>`<option ${u.role===r?'selected':''}>${r}</option>`).join('')}
+          ${['pending','admin','expense','payout','equity','pkr','akram','riyal','futures','hedge','stocks','almeer','haji','e69','dividend','usainvest','remit','sim'].map(r=>`<option ${u.role===r?'selected':''}>${r}</option>`).join('')}
         </select>
         ${isAdm?'':`<button class="btn ghost sm" onclick="toggleActive('${u.id}',${!u.active})">${u.active?'Disable':'Enable'}</button>`}
         <button class="btn gold sm" onclick="resetPw('${u.id}','${un}','${u.role}')">${isAdm?'Reset via email':'Reset PW'}</button>
@@ -1199,7 +1206,7 @@ function newUserModal(){
     <div class="field"><label>Password * (min 6 chars — default: same as username)</label>
       <input id="nu_pw" oninput="this.dataset.touched='1'"></div>
     <div class="field"><label>Role *</label><select id="nu_role">
-      ${['almeer','haji','e69','dividend','usainvest','remit','expense','payout','equity','pkr','riyal','futures','hedge','stocks','sim','pending'].map(r=>`<option>${r}</option>`).join('')}</select></div>
+      ${['almeer','haji','e69','dividend','usainvest','remit','expense','payout','equity','pkr','akram','riyal','futures','hedge','stocks','sim','pending'].map(r=>`<option>${r}</option>`).join('')}</select></div>
     <div style="font-size:12px;color:var(--muted);margin-bottom:8px">⚠️ Username/password create hote hi sirf EK BAAR dikhaya jayega — note kar lein.</div>
     <div class="row" style="justify-content:flex-end">
       <button class="btn ghost" onclick="closeModal()">Cancel</button>
@@ -1620,6 +1627,102 @@ async function savePkrFund(){
   if(error){alert(error.message);if(btn){btn.disabled=false;btn.textContent='Save';}return;}
   logAct('Add PKR fund',pkr(rec.amount));
   closeModal(); pagePkr();
+}
+
+/* ============================================================
+   AKRAM MONTHLY EXPENSES  (user: akrambahrain36) — fully separate, PKR (same rules as PKR/Suh)
+============================================================ */
+async function pageAkram(){
+  const isAdmin=ME.role==='admin';
+  $('view').innerHTML=`<div class="page-title">\u{1F9FE} Akram Monthly Expenses</div>
+    <div class="page-sub">Akram Bahrain ke monthly kharche (PKR) — ye section baaqi CRM se bilkul alag hai.</div>
+    <div class="cards" id="akCards"></div>
+    <div class="panel"><h3>\u{1F4C5} Month</h3>
+      <div class="field" style="max-width:260px"><label>Select month</label><select id="akMonth" onchange="renderAkram()"></select></div>
+      <div id="akMonthOut"></div></div>
+    <div class="panel"><h3>\u{1F3E6} Funds from Admin</h3><div id="akFundTable"></div></div>
+    <div class="toolbar">
+      <input class="grow" id="akSearch" placeholder="Search category or notes..." oninput="renderAkram()">
+      ${isAdmin?`<button class="btn gold" onclick="akramFundModal()">\u{1F3E6} Add Fund (to Akram)</button>`:''}
+      ${isAdmin?`<button class="btn ghost" onclick="pdfAkram()">⬇ PDF</button><button class="btn ghost" onclick="csvAkram()">⬇ CSV</button>`:''}
+      <button class="btn" onclick="akramExpModal()">+ Add Expense</button>
+    </div>
+    <div class="panel" style="padding:0"><div id="akTable"></div></div>`;
+  const [{data:ex=[]},{data:fu=[]}]=await Promise.all([
+    sb.from('akram_expenses').select('*').order('entry_date',{ascending:false}),
+    sb.from('akram_funds').select('*').order('fund_date',{ascending:false})]);
+  akramExpData=ex||[]; akramFundData=fu||[];
+  const ms=pkrMonths();
+  $('akMonth').innerHTML='<option value="all">All months</option>'+ms.map(m=>`<option value="${m.v}">${m.l}</option>`).join('');
+  renderAkram();
+}
+function renderAkram(){
+  const isAdmin=ME.role==='admin';
+  const q=($('akSearch').value||'').toLowerCase();
+  const mSel=($('akMonth')||{}).value||'all';
+  renderFundsTable('akFundTable',akramFundData,mSel,pkr,isAdmin,'akram_funds','pageAkram');
+  let rows=akramExpData.filter(x=>((x.category||'')+' '+(x.notes||'')).toLowerCase().includes(q));
+  if(mSel!=='all') rows=rows.filter(x=>String(x.entry_date||'').slice(0,7)===mSel);
+  const received=akramFundData.reduce((s,x)=>s+Number(x.amount||0),0);
+  const spent=akramExpData.reduce((s,x)=>s+Number(x.amount||0),0);
+  const bal=received-spent;
+  $('akCards').innerHTML=card('Received from admin',pkr(received),'g')+card('Expense total',pkr(spent),'r')+card('Balance left',pkr(bal),bal>=0?'gd':'r');
+  if(mSel==='all'){
+    $('akMonthOut').innerHTML='<div style="color:var(--muted);font-size:13px">Kisi month ko select karein us month ka kharcha dekhne ke liye.</div>';
+  } else {
+    const mrows=akramExpData.filter(x=>String(x.entry_date||'').slice(0,7)===mSel);
+    const mSpent=mrows.reduce((s,x)=>s+Number(x.amount||0),0);
+    $('akMonthOut').innerHTML=`<div class="cards">${card('This month spent',pkr(mSpent),'r')}${card('Entries',String(mrows.length),'gd')}</div>`;
+  }
+  let fundRows=(akramFundData||[]).filter(f=>((f.notes||'')+' fund received admin').toLowerCase().includes(q));
+  if(mSel!=='all') fundRows=fundRows.filter(f=>String(f.fund_date||'').slice(0,7)===mSel);
+  ledgerTable('akTable',rows,fundRows,pkr,isAdmin,'akram_expenses','akram_funds','pageAkram','akramExpModal');
+}
+function akramExpModal(x){
+  x=x||{}; const ed=!!x.id;
+  openModal(`<h3>${ed?'Edit':'Add'} Expense (PKR)</h3>
+    <div class="row"><div class="field" style="flex:1">${pickField('ak_cat','Category *',PKR_CATS,x.category)}</div>
+      <div class="field" style="flex:1"><label>Amount (PKR) *</label>
+      <input id="ak_amt" type="number" step="1" value="${x.amount!=null?x.amount:''}"></div></div>
+    <div class="field"><label>Date *</label><input id="ak_date" type="date" value="${x.entry_date||new Date().toISOString().slice(0,10)}"></div>
+    <div class="field"><label>Notes</label><textarea id="ak_notes" rows="2">${esc(x.notes||'')}</textarea></div>
+    <div class="row" style="justify-content:flex-end">
+      <button class="btn ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn" id="ak_saveBtn" onclick="saveAkramExp('${x.id||''}')">Save</button></div>`);
+}
+async function saveAkramExp(id){
+  const rec={category:pickVal('ak_cat'),amount:Number($('ak_amt').value||0),
+    entry_date:$('ak_date').value||new Date().toISOString().slice(0,10),
+    notes:$('ak_notes').value.trim(),updated_at:new Date().toISOString()};
+  if(!rec.category){alert('Category is required');return;}
+  const btn=$('ak_saveBtn'); if(btn){btn.disabled=true;btn.textContent='Saving...';}
+  let err;
+  if(id){({error:err}=await sb.from('akram_expenses').update(rec).eq('id',id));}
+  else{rec.created_by=ME.id;({error:err}=await sb.from('akram_expenses').insert(rec));}
+  if(err){alert(err.message);if(btn){btn.disabled=false;btn.textContent='Save';}return;}
+  logAct(id?'Update Akram expense':'Add Akram expense',rec.category+' '+pkr(rec.amount));
+  closeModal(); pageAkram();
+}
+function akramFundModal(){
+  openModal(`<h3>Add Fund to Akram (PKR)</h3>
+    <div class="row"><div class="field" style="flex:1"><label>Amount (PKR) *</label>
+      <input id="akf_amt" type="number" step="1"></div>
+      <div class="field" style="flex:1"><label>Date *</label>
+      <input id="akf_date" type="date" value="${new Date().toISOString().slice(0,10)}"></div></div>
+    <div class="field"><label>Notes</label><textarea id="akf_notes" rows="2"></textarea></div>
+    <div class="row" style="justify-content:flex-end">
+      <button class="btn ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn" id="akf_saveBtn" onclick="saveAkramFund()">Save</button></div>`);
+}
+async function saveAkramFund(){
+  const rec={amount:Number($('akf_amt').value||0),fund_date:$('akf_date').value||new Date().toISOString().slice(0,10),
+    notes:$('akf_notes').value.trim(),created_by:ME.id};
+  if(!(rec.amount>0)){alert('Enter a valid amount');return;}
+  const btn=$('akf_saveBtn'); if(btn){btn.disabled=true;btn.textContent='Saving...';}
+  const {error}=await sb.from('akram_funds').insert(rec);
+  if(error){alert(error.message);if(btn){btn.disabled=false;btn.textContent='Save';}return;}
+  logAct('Add Akram fund',pkr(rec.amount));
+  closeModal(); pageAkram();
 }
 
 /* ============================================================
