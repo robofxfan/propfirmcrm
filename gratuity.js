@@ -7,16 +7,16 @@
 const GRAT_PCT = 20;                       // fixed: salary ka 20%
 const GRAT_PAY_MODES = ['Cash','Bank Transfer','Asset','Other'];
 const GRAT_TERMS = pct => [
-  'Har mahine aap ki salary ka '+pct+'% aap ke gratuity account mein jama hota hai. Yeh raqam saal ke end par cash, bank transfer ya asset ki shakal mein di jayegi.',
-  'Agar aap saal ke darmiyan company chhorna chahte hain, to aap ki jama shuda gratuity aap ko har soorat mein milegi, lekin saal ke end par, usi waqt jab baaqi employees ko di jayegi. Pehle nahi di jayegi.',
-  'Saal ke end par gratuity ke saath jo benefits active workers ko diye jayenge, woh company chhorne wale employee ko nahi milenge, kyunke contract ke mutabiq woh active employee nahi rahe.',
+  pct+'% of your monthly salary is deposited into your gratuity account. The accumulated amount is paid at the end of each year in cash, by bank transfer, or in the form of an asset.',
+  'If you leave the company during the year, your accumulated gratuity will be paid to you in all cases, but only at the end of the year, at the same time it is paid to other employees. It will not be paid earlier.',
+  'Any benefits given along with the gratuity at year end are for active employees only. An employee who has left the company will not receive these benefits, as they are no longer an active employee under the contract.',
 ];
 let gratEmp = [], gratEnt = [], gratPay = [];
 
 const gMonthLabel = m => { if(!m) return ''; const [y,mm]=String(m).split('-'); const MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']; return (MN[Number(mm)-1]||mm)+' '+y; };
 const gToday = () => { const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }; // local (PKT) date
 const gThisMonth = () => gToday().slice(0,7);
-const gCalc = sal => Math.round((Number(sal)||0) * GRAT_PCT / 100);
+const gCalc = (sal,on=true) => on ? Math.round((Number(sal)||0) * GRAT_PCT / 100) : 0;
 const gEmpName = id => (gratEmp.find(e=>e.id===id)||{}).name || '?';
 
 async function pageGratuity(){
@@ -102,17 +102,18 @@ function renderGratuity(){
   const merged = [...ents.map(x=>({t:'e',d:String(x.month||'')+'-31',x})), ...pays.map(x=>({t:'p',d:String(x.pay_date||''),x}))]
     .sort((a,b)=>b.d.localeCompare(a.d));
   $('grLedger').innerHTML = merged.length ? `<table><thead><tr>
-      <th>Month / Date</th><th>Employee</th><th>Salary</th><th>Gratuity (${GRAT_PCT}%)</th><th>Payout</th><th>Notes</th><th></th></tr></thead><tbody>
+      <th>Month / Date</th><th>Employee</th><th>Salary</th><th>Gratuity (${GRAT_PCT}%)</th><th>Payable (employee ko)</th><th>Payout</th><th>Notes</th><th></th></tr></thead><tbody>
     ${merged.map(r=>{
       if(r.t==='p'){ const p=r.x; return `<tr style="background:rgba(239,68,68,.07)">
-        <td>${p.pay_date||''}${entryMeta(p,'pay_date')}</td><td>${esc(gEmpName(p.employee_id))}</td><td>-</td><td>-</td>
+        <td>${p.pay_date||''}${entryMeta(p,'pay_date')}</td><td>${esc(gEmpName(p.employee_id))}</td><td>-</td><td>-</td><td>-</td>
         <td style="color:#fca5a5;font-weight:700">− ${pkr(p.amount)} <span style="font-size:11px;color:var(--muted)">${esc(p.mode||'')}</span></td>
         <td>${esc([p.asset_desc,p.notes].filter(Boolean).join(' — '))}</td>
         <td style="text-align:right;white-space:nowrap">${isAdmin?`<button class="btn danger sm" onclick="delRow('gratuity_payouts','${p.id}',loadGratuity)">Del</button>`:''}</td></tr>`; }
       const x=r.x; return `<tr>
         <td>${gMonthLabel(x.month)}${entryMeta(x,'created_at')}</td><td>${esc(gEmpName(x.employee_id))}</td>
         <td>${pkr(x.salary)}</td>
-        <td style="color:var(--green2);font-weight:700">+ ${pkr(x.amount)}${Number(x.pct)!==GRAT_PCT?` <span style="font-size:11px;color:var(--muted)">(${x.pct}%)</span>`:''}</td>
+        <td>${Number(x.pct)>0?`<span style="color:var(--green2);font-weight:700">+ ${pkr(x.amount)}</span>${Number(x.pct)!==GRAT_PCT?` <span style="font-size:11px;color:var(--muted)">(${x.pct}%)</span>`:''}`:'<span class="pill pending">OFF</span>'}</td>
+        <td style="font-weight:600">${pkr(Number(x.salary||0)-Number(x.amount||0))}</td>
         <td>-</td><td>${esc(x.notes||'')}</td>
         <td style="text-align:right;white-space:nowrap">
           <button class="btn gold sm" onclick="gratInvoice(['${x.id}'])">\u{1F9FE} Invoice</button>
@@ -121,7 +122,7 @@ function renderGratuity(){
     }).join('')}
     </tbody><tfoot>
       <tr><td colspan="2" style="font-weight:700">Total (shown)</td><td style="font-weight:700">${pkr(tSal)}</td>
-        <td style="font-weight:700;color:var(--green2)">+ ${pkr(tGr)}</td><td style="font-weight:700;color:#fca5a5">− ${pkr(tPay)}</td><td colspan="2"></td></tr>
+        <td style="font-weight:700;color:var(--green2)">+ ${pkr(tGr)}</td><td style="font-weight:700">${pkr(tSal-tGr)}</td><td style="font-weight:700;color:#fca5a5">− ${pkr(tPay)}</td><td colspan="2"></td></tr>
     </tfoot></table>` : '<div class="empty">Is filter mein koi entry nahi.</div>';
 }
 
@@ -159,17 +160,26 @@ function gratEntryModal(x){
     <div class="row"><div class="field" style="flex:1"><label>Employee *</label><select id="gn_emp" ${ed?'disabled':''}>
         <option value="">Select...</option>${act.map(e=>`<option value="${e.id}" ${x.employee_id===e.id?'selected':''}>${esc(e.name)}</option>`).join('')}</select></div>
       <div class="field" style="flex:1"><label>Month *</label><input id="gn_month" type="month" value="${x.month||gThisMonth()}" ${ed?'disabled':''}></div></div>
-    <div class="row"><div class="field" style="flex:1"><label>Is month ki salary (PKR) *</label>
-        <input id="gn_sal" type="number" step="1" value="${x.salary!=null?x.salary:''}" oninput="$('gn_gr').textContent=pkr(gCalc(this.value))"></div>
-      <div class="field" style="flex:1"><label>Gratuity (${GRAT_PCT}%)</label><div id="gn_gr" style="padding:10px 0;font-weight:700;color:var(--green2)">${pkr(gCalc(x.salary))}</div></div></div>
+    <div class="field"><label>Is month ki salary (PKR) *</label>
+      <input id="gn_sal" type="number" step="1" value="${x.salary!=null?x.salary:''}" oninput="gratEntryCalc()"></div>
+    <label style="display:flex;align-items:center;gap:8px;margin:4px 0 10px;font-size:14px;color:var(--text,inherit);cursor:pointer">
+      <input id="gn_on" type="checkbox" style="width:auto" ${ed?(Number(x.pct)>0?'checked':''):'checked'} onchange="gratEntryCalc()">
+      <b>Gratuity ON</b> <span style="color:var(--muted);font-size:12px">(OFF = is month gratuity nahi kategi, poori salary employee ko)</span></label>
+    <div class="cards" id="gn_calc" style="margin-bottom:8px"></div>
     <div class="field"><label>Notes</label><textarea id="gn_notes" rows="2">${esc(x.notes||'')}</textarea></div>
     <div class="row" style="justify-content:flex-end">
       <button class="btn ghost" onclick="closeModal()">Cancel</button>
       <button class="btn" id="gn_save" onclick="saveGratEntry('${x.id||''}')">Save</button></div>`);
+  gratEntryCalc();
+}
+function gratEntryCalc(){
+  const sal=Number($('gn_sal').value||0), on=$('gn_on').checked, g=gCalc(sal,on);
+  $('gn_calc').innerHTML=card('Gratuity '+(on?'('+GRAT_PCT+'%)':'OFF'),pkr(g),on?'g':'')+card('Payable (employee ko)',pkr(sal-g),'gd');
 }
 async function saveGratEntry(id){
   const sal=Number($('gn_sal').value||0);
-  const rec={salary:sal, pct:GRAT_PCT, amount:gCalc(sal), notes:$('gn_notes').value.trim(), updated_at:new Date().toISOString()};
+  const on=$('gn_on').checked;
+  const rec={salary:sal, pct:on?GRAT_PCT:0, amount:gCalc(sal,on), notes:$('gn_notes').value.trim(), updated_at:new Date().toISOString()};
   if(!(sal>0)){alert('Salary likhein');return;}
   if(!id){ rec.employee_id=$('gn_emp').value; rec.month=$('gn_month').value; rec.created_by=ME.id;
     if(!rec.employee_id||!rec.month){alert('Employee aur month select karein');return;} }
@@ -188,35 +198,39 @@ function gratBulkModal(){
   const m=gThisMonth();
   openModal(`<h3>\u{1F4C5} Month ki salaries</h3>
     <div class="field" style="max-width:220px"><label>Month *</label><input id="gb_month" type="month" value="${m}" onchange="gratBulkFill()"></div>
-    <div style="font-size:12px;color:var(--muted);margin-bottom:8px">Har employee ki is month ki salary likhein (pichli salary pehle se bhari hai). Khali chhorein to us ki entry nahi banegi. Gratuity = ${GRAT_PCT}%.</div>
+    <label style="display:flex;align-items:center;gap:8px;margin:2px 0 8px;cursor:pointer"><input id="gb_on_all" type="checkbox" style="width:auto" checked onchange="document.querySelectorAll('.gb_on').forEach(c=>c.checked=this.checked);gratBulkTot()"> <b>Is month sab ki Gratuity ON</b></label>
+    <div style="font-size:12px;color:var(--muted);margin-bottom:8px">Har employee ki is month ki salary likhein (pichli salary pehle se bhari hai). Khali chhorein to us ki entry nahi banegi. Gratuity ON = ${GRAT_PCT}% katega; OFF = poori salary employee ko.</div>
     <div id="gb_rows" style="max-height:50vh;overflow:auto"></div>
     <div class="row" style="justify-content:space-between;align-items:center;margin-top:10px">
-      <div>Total gratuity: <b id="gb_tot" style="color:var(--green2)">Rs 0</b></div>
+      <div>Total gratuity: <b id="gb_tot" style="color:var(--green2)">Rs 0</b> &nbsp;|&nbsp; Total payable: <b id="gb_pay">Rs 0</b></div>
       <div><button class="btn ghost" onclick="closeModal()">Cancel</button>
       <button class="btn" id="gb_save" onclick="saveGratBulk()">Save all</button></div></div>`);
   gratBulkFill();
 }
 function gratBulkFill(){
   const m=$('gb_month').value; const act=gratEmp.filter(e=>e.active);
-  $('gb_rows').innerHTML=`<table><thead><tr><th>Employee</th><th>Salary (PKR)</th><th>Gratuity</th><th></th></tr></thead><tbody>
+  $('gb_rows').innerHTML=`<table><thead><tr><th>Employee</th><th>Salary (PKR)</th><th>Gratuity ON</th><th>Gratuity</th><th>Payable</th><th></th></tr></thead><tbody>
     ${act.map(e=>{
       const done=gratEnt.find(r=>r.employee_id===e.id&&r.month===m);
       const last=gratEnt.filter(r=>r.employee_id===e.id).sort((a,b)=>String(b.month).localeCompare(String(a.month)))[0];
       return `<tr><td>${esc(e.name)}</td>
         <td>${done?pkr(done.salary):`<input class="gb_sal" data-emp="${e.id}" type="number" step="1" style="max-width:140px" value="${last?last.salary:''}" oninput="gratBulkTot()">`}</td>
+        <td>${done?(Number(done.pct)>0?'ON':'OFF'):`<input class="gb_on" data-emp="${e.id}" type="checkbox" style="width:auto" ${($('gb_on_all')||{}).checked===false?'':'checked'} onchange="gratBulkTot()">`}</td>
         <td class="gb_gr">${done?pkr(done.amount):''}</td>
+        <td class="gb_net">${done?pkr(Number(done.salary||0)-Number(done.amount||0)):''}</td>
         <td style="font-size:11px;color:var(--muted)">${done?'✅ pehle se hai':''}</td></tr>`;}).join('')}
     </tbody></table>`;
   gratBulkTot();
 }
 function gratBulkTot(){
-  let t=0; document.querySelectorAll('.gb_sal').forEach(i=>{const g=gCalc(i.value); t+=g; i.closest('tr').querySelector('.gb_gr').textContent=i.value?pkr(g):'';});
-  $('gb_tot').textContent=pkr(t);
+  let t=0,p=0; document.querySelectorAll('.gb_sal').forEach(i=>{const tr=i.closest('tr'); const on=tr.querySelector('.gb_on').checked; const g=gCalc(i.value,on); const sal=Number(i.value||0);
+    t+=g; p+=sal-g; tr.querySelector('.gb_gr').textContent=i.value?(on?pkr(g):'OFF'):''; tr.querySelector('.gb_net').textContent=i.value?pkr(sal-g):'';});
+  $('gb_tot').textContent=pkr(t); $('gb_pay').textContent=pkr(p);
 }
 async function saveGratBulk(){
   const m=$('gb_month').value; if(!m){alert('Month select karein');return;}
   const recs=[...document.querySelectorAll('.gb_sal')].filter(i=>Number(i.value)>0).map(i=>({
-    employee_id:i.dataset.emp, month:m, salary:Number(i.value), pct:GRAT_PCT, amount:gCalc(i.value), created_by:ME.id}));
+    employee_id:i.dataset.emp, month:m, salary:Number(i.value), ...(on=>({pct:on?GRAT_PCT:0, amount:gCalc(i.value,on)}))(i.closest('tr').querySelector('.gb_on').checked), created_by:ME.id}));
   if(!recs.length){alert('Koi salary nahi likhi');return;}
   const btn=$('gb_save'); btn.disabled=true; btn.textContent='Saving...';
   const r=await sb.from('gratuity_entries').insert(recs).select();
@@ -309,18 +323,18 @@ function gratInvoice(ids){
       columnStyles:{1:{halign:'right'}},
       head:[['Description','Amount']],
       body:[['Gross salary ('+gMonthLabel(x.month)+')',R(x.salary)],
-            ['Gratuity deduction ('+x.pct+'%)','- '+R(x.amount)]],
+            Number(x.pct)>0?['Gratuity deduction ('+x.pct+'%)','- '+R(x.amount)]:['Gratuity deduction: OFF (not deducted this month)','- '+R(0)]],
       foot:[['Net salary paid',R(Number(x.salary||0)-Number(x.amount||0))]],footStyles:{fillColor:[22,163,74],textColor:255,fontStyle:'bold'}});
     doc.autoTable({startY:doc.lastAutoTable.finalY+8,theme:'grid',headStyles:{fillColor:[51,65,85]},styles:{fontSize:10,cellPadding:3},
       columnStyles:{1:{halign:'right'}},
-      head:[['Gratuity account (is month tak)','Amount']],
-      body:[['Total gratuity jama',R(upto)],['Payout ab tak liya',R(paid)],['Gratuity balance (aap ka)',R(upto-paid)]]});
+      head:[['Gratuity account (up to this month)','Amount']],
+      body:[['Total gratuity accumulated',R(upto)],['Gratuity paid out so far',R(paid)],['Your gratuity balance',R(upto-paid)]]});
     let y=doc.lastAutoTable.finalY+8;
     if(x.notes){ doc.setFontSize(9); doc.setTextColor(100); doc.text('Notes: '+String(x.notes).slice(0,150),14,y); y+=7; }
     // Terms & conditions (gratuity rules)
     doc.setFontSize(10); doc.setTextColor(0); doc.setFont(undefined,'bold'); doc.text('Gratuity Terms & Conditions',14,y); doc.setFont(undefined,'normal'); y+=5;
     doc.setFontSize(9); doc.setTextColor(60);
-    GRAT_TERMS(x.pct).forEach((t,k)=>{ const lines=doc.splitTextToSize((k+1)+'. '+t,182); doc.text(lines,14,y); y+=lines.length*4.2+1.5; });
+    GRAT_TERMS(GRAT_PCT).forEach((t,k)=>{ const lines=doc.splitTextToSize((k+1)+'. '+t,182); doc.text(lines,14,y); y+=lines.length*4.2+1.5; });
     doc.setTextColor(0); doc.setFontSize(10);
     doc.line(14,270,80,270); doc.text('Employer signature',14,275);
     doc.line(130,270,196,270); doc.text('Employee signature',130,275);
