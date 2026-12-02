@@ -40,6 +40,15 @@ async function pageGratuity(){
       <button class="btn ghost" onclick="gratEmpModal()">\u{1F464} + Add Employee</button>
       ${isAdmin?`<button class="btn ghost" onclick="csvGratuity()">⬇ CSV</button>`:''}
     </div>
+    <div class="panel"><h3>\u{1F4B0} Monthly Payment Sheet</h3>
+      <div class="toolbar" style="margin-bottom:10px">
+        <div class="field" style="margin:0"><label>Month</label><input id="psMonth" type="month" onchange="renderPaySheet()" style="max-width:180px"></div>
+        <button class="btn gold" onclick="paySheetPdf()">\u2B07 Payment Sheet PDF</button>
+        <button class="btn ghost" onclick="paySheetCsv()">\u2B07 CSV</button>
+        <span id="psPaidBtn"></span>
+      </div>
+      <div class="cards" id="psCards"></div>
+      <div id="psTable"></div></div>
     <div class="panel"><h3>\u{1F465} Employees — balance</h3><div id="grEmpTable"></div></div>
     <div class="panel" style="padding:0"><div id="grLedger"></div></div>`;
   await loadGratuity();
@@ -54,7 +63,72 @@ async function loadGratuity(){
   const f=$('grEmpF'); if(f){ const cur=f.value;
     f.innerHTML='<option value="">\u{1F464} All employees</option>'+gratEmp.map(x=>`<option value="${x.id}">${esc(x.name)}${x.active?'':' (left)'}</option>`).join('');
     f.value=cur||''; }
-  renderGratuity();
+  const pm=$('psMonth'); if(pm && !pm.value){ const latest=gratEnt.map(x=>x.month).sort().pop(); pm.value=latest||gThisMonth(); }
+  renderGratuity(); renderPaySheet();
+}
+
+/* ---- Monthly payment sheet (admin + gratuity user) ---- */
+function paySheetRows(m){
+  const rows=gratEnt.filter(x=>x.month===m).map(x=>{ const e=gratEmp.find(z=>z.id===x.employee_id)||{};
+    return {entry:x, name:e.name||'?', cnic:e.cnic||'', salary:Number(x.salary||0), on:Number(x.pct)>0, gr:Number(x.amount||0), pay:Number(x.salary||0)-Number(x.amount||0), paid:x.salary_paid_on||null}; })
+    .sort((a,b)=>a.name.localeCompare(b.name));
+  const missing=gratEmp.filter(e=>e.active && !gratEnt.some(x=>x.employee_id===e.id&&x.month===m));
+  return {rows,missing};
+}
+function renderPaySheet(){
+  if(!$('psTable')) return;
+  const isAdmin=ME.role==='admin'; const m=$('psMonth').value;
+  const {rows,missing}=paySheetRows(m);
+  const tS=rows.reduce((s,r)=>s+r.salary,0), tG=rows.reduce((s,r)=>s+r.gr,0), tP=rows.reduce((s,r)=>s+r.pay,0);
+  const unpaid=rows.filter(r=>!r.paid);
+  $('psCards').innerHTML=card('Employees ('+gMonthLabel(m)+')',String(rows.length),'gd')+card('Total salary',pkr(tS),'')+
+    card('Gratuity (account mein)',pkr(tG),'g')+card('Total payable (employees ko)',pkr(tP),'r');
+  $('psPaidBtn').innerHTML = isAdmin && unpaid.length ? `<button class="btn" onclick="paySheetMarkPaid()">\u2705 Mark ${gMonthLabel(m)} as PAID (${unpaid.length})</button>` : (rows.length&&!unpaid.length?'<span class="pill paid">\u2705 Is month sab paid</span>':'');
+  $('psTable').innerHTML = (rows.length?`<table><thead><tr><th>#</th><th>Employee</th><th>CNIC</th><th>Salary</th><th>Gratuity</th><th>Payable</th><th>Status</th><th></th></tr></thead><tbody>
+    ${rows.map((r,i)=>`<tr><td>${i+1}</td><td><b>${esc(r.name)}</b></td><td>${esc(r.cnic)||'-'}</td><td>${pkr(r.salary)}</td>
+      <td>${r.on?`<span style="color:var(--green2)">${pkr(r.gr)}</span>`:'<span class="pill pending">OFF</span>'}</td>
+      <td style="font-weight:700">${pkr(r.pay)}</td>
+      <td>${r.paid?`<span class="pill paid">Paid ${r.paid}</span>`:'<span class="pill pending">Pending</span>'}</td>
+      <td style="text-align:right;white-space:nowrap"><button class="btn gold sm" onclick="gratInvoice(['${r.entry.id}'])">\u{1F9FE} Invoice</button></td></tr>`).join('')}
+    </tbody><tfoot><tr><td colspan="3" style="font-weight:700">TOTAL</td><td style="font-weight:700">${pkr(tS)}</td><td style="font-weight:700;color:var(--green2)">${pkr(tG)}</td><td style="font-weight:700;color:#fca5a5">${pkr(tP)}</td><td colspan="2"></td></tr></tfoot></table>`
+    :'<div class="empty">Is month ki abhi koi salary entry nahi.</div>')
+    + (missing.length?`<div style="margin-top:8px;font-size:13px;color:#fbbf24">\u26A0 Is month ki entry baqi hai: ${missing.map(e=>esc(e.name)).join(', ')}</div>`:'');
+}
+async function paySheetMarkPaid(){
+  const m=$('psMonth').value; const ids=paySheetRows(m).rows.filter(r=>!r.paid).map(r=>r.entry.id);
+  if(!ids.length) return;
+  if(!confirm(gMonthLabel(m)+' ki '+ids.length+' salaries ko PAID mark karein?')) return;
+  const r=await sb.from('gratuity_entries').update({salary_paid_on:gToday()}).in('id',ids);
+  if(r.error){alert(r.error.message);return;}
+  logAct('Gratuity month paid',gMonthLabel(m)+' — '+ids.length+' employees');
+  loadGratuity();
+}
+function paySheetCsv(){
+  const m=$('psMonth').value; const {rows}=paySheetRows(m);
+  csvDl('payment-sheet-'+m,rows.map(r=>({employee:r.name,cnic:r.cnic,month:m,salary:r.salary,gratuity:r.on?r.gr:'OFF',payable:r.pay,status:r.paid?'Paid '+r.paid:'Pending'})),
+    ['employee','cnic','month','salary','gratuity','payable','status']);
+}
+function paySheetPdf(){
+  const m=$('psMonth').value; const {rows,missing}=paySheetRows(m);
+  if(!rows.length){alert('Is month ki koi entry nahi.');return;}
+  const R=n=>'Rs '+(Number(n)||0).toLocaleString('en-US');
+  const tS=rows.reduce((s,r)=>s+r.salary,0), tG=rows.reduce((s,r)=>s+r.gr,0), tP=rows.reduce((s,r)=>s+r.pay,0);
+  const {jsPDF}=window.jspdf; const doc=new jsPDF();
+  doc.setFillColor(15,23,42); doc.rect(0,0,210,26,'F'); doc.setTextColor(255,255,255);
+  doc.setFontSize(17); doc.text('SALARY PAYMENT SHEET',14,12); doc.setFontSize(10); doc.text('Majid Ali  |  Prop Firm CRM',14,20);
+  doc.text('Month: '+gMonthLabel(m),196,12,{align:'right'}); doc.text('Generated: '+gToday(),196,20,{align:'right'});
+  doc.setTextColor(0);
+  doc.autoTable({startY:32,theme:'grid',headStyles:{fillColor:[15,23,42]},styles:{fontSize:10,cellPadding:2.5},
+    columnStyles:{3:{halign:'right'},4:{halign:'right'},5:{halign:'right',fontStyle:'bold'}},
+    head:[['#','Employee','CNIC','Gross salary','Gratuity ('+GRAT_PCT+'%)','Amount to pay','Status']],
+    body:rows.map((r,i)=>[i+1,r.name,r.cnic||'-',R(r.salary),r.on?R(r.gr):'OFF',R(r.pay),r.paid?'Paid':'Pending']),
+    foot:[['','TOTAL','',R(tS),R(tG),R(tP),'']],footStyles:{fillColor:[22,163,74],textColor:255,fontStyle:'bold'}});
+  let y=doc.lastAutoTable.finalY+10;
+  doc.setFontSize(12); doc.setFont(undefined,'bold'); doc.text('Total amount to be paid to employees: '+R(tP),14,y); doc.setFont(undefined,'normal');
+  doc.setFontSize(10); y+=6; doc.text('Gratuity retained this month: '+R(tG)+'   |   Employees: '+rows.length,14,y);
+  if(missing.length){ y+=7; doc.setTextColor(180,83,9); doc.text(doc.splitTextToSize('Salary not entered yet for: '+missing.map(e=>e.name).join(', '),182),14,y); doc.setTextColor(0); }
+  doc.line(14,270,80,270); doc.text('Prepared by',14,275); doc.line(130,270,196,270); doc.text('Approved by (Admin)',130,275);
+  doc.save('payment-sheet-'+m+'.pdf'); logAct('Payment sheet PDF',gMonthLabel(m));
 }
 
 function renderGratuity(){
@@ -199,7 +273,7 @@ function gratBulkModal(){
   openModal(`<h3>\u{1F4C5} Month ki salaries</h3>
     <div class="field" style="max-width:220px"><label>Month *</label><input id="gb_month" type="month" value="${m}" onchange="gratBulkFill()"></div>
     <label style="display:flex;align-items:center;gap:8px;margin:2px 0 8px;cursor:pointer"><input id="gb_on_all" type="checkbox" style="width:auto" checked onchange="document.querySelectorAll('.gb_on').forEach(c=>c.checked=this.checked);gratBulkTot()"> <b>Is month sab ki Gratuity ON</b></label>
-    <div style="font-size:12px;color:var(--muted);margin-bottom:8px">Har employee ki is month ki salary likhein (pichli salary pehle se bhari hai). Khali chhorein to us ki entry nahi banegi. Gratuity ON = ${GRAT_PCT}% katega; OFF = poori salary employee ko.</div>
+    <div style="font-size:12px;color:var(--muted);margin-bottom:8px">Har employee ki <b>is month ki salary</b> likhein — har month alag ho sakti hai (pichli salary sirf sahulat ke liye bhari hai, badal dein). Khali chhorein to us ki entry nahi banegi. Gratuity ON = ${GRAT_PCT}% katega; OFF = poori salary employee ko.</div>
     <div id="gb_rows" style="max-height:50vh;overflow:auto"></div>
     <div class="row" style="justify-content:space-between;align-items:center;margin-top:10px">
       <div>Total gratuity: <b id="gb_tot" style="color:var(--green2)">Rs 0</b> &nbsp;|&nbsp; Total payable: <b id="gb_pay">Rs 0</b></div>
