@@ -6,6 +6,11 @@
 ============================================================ */
 const GRAT_PCT = 20;                       // fixed: salary ka 20%
 const GRAT_PAY_MODES = ['Cash','Bank Transfer','Asset','Other'];
+const GRAT_TERMS = pct => [
+  'Har mahine aap ki salary ka '+pct+'% aap ke gratuity account mein jama hota hai. Yeh raqam saal ke end par cash, bank transfer ya asset ki shakal mein di jayegi.',
+  'Agar aap saal ke darmiyan company chhorna chahte hain, to aap ki jama shuda gratuity aap ko har soorat mein milegi, lekin saal ke end par, usi waqt jab baaqi employees ko di jayegi. Pehle nahi di jayegi.',
+  'Saal ke end par gratuity ke saath jo benefits active workers ko diye jayenge, woh company chhorne wale employee ko nahi milenge, kyunke contract ke mutabiq woh active employee nahi rahe.',
+];
 let gratEmp = [], gratEnt = [], gratPay = [];
 
 const gMonthLabel = m => { if(!m) return ''; const [y,mm]=String(m).split('-'); const MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']; return (MN[Number(mm)-1]||mm)+' '+y; };
@@ -310,11 +315,12 @@ function gratInvoice(ids){
       columnStyles:{1:{halign:'right'}},
       head:[['Gratuity account (is month tak)','Amount']],
       body:[['Total gratuity jama',R(upto)],['Payout ab tak liya',R(paid)],['Gratuity balance (aap ka)',R(upto-paid)]]});
-    doc.setFontSize(9); doc.setTextColor(100);
-    const y=doc.lastAutoTable.finalY+10;
-    doc.text('Har month salary ka '+x.pct+'% aap ke gratuity account mein jama hota hai, jo saal ke end par',14,y);
-    doc.text('cash, bank transfer ya asset ki shakal mein aap ko diya jayega.',14,y+5);
-    if(x.notes) doc.text('Notes: '+String(x.notes).slice(0,150),14,y+12);
+    let y=doc.lastAutoTable.finalY+8;
+    if(x.notes){ doc.setFontSize(9); doc.setTextColor(100); doc.text('Notes: '+String(x.notes).slice(0,150),14,y); y+=7; }
+    // Terms & conditions (gratuity rules)
+    doc.setFontSize(10); doc.setTextColor(0); doc.setFont(undefined,'bold'); doc.text('Gratuity Terms & Conditions',14,y); doc.setFont(undefined,'normal'); y+=5;
+    doc.setFontSize(9); doc.setTextColor(60);
+    GRAT_TERMS(x.pct).forEach((t,k)=>{ const lines=doc.splitTextToSize((k+1)+'. '+t,182); doc.text(lines,14,y); y+=lines.length*4.2+1.5; });
     doc.setTextColor(0); doc.setFontSize(10);
     doc.line(14,270,80,270); doc.text('Employer signature',14,275);
     doc.line(130,270,196,270); doc.text('Employee signature',130,275);
