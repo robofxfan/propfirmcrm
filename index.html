@@ -16,6 +16,7 @@
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
 <script src="sim-packages.js?v=1"></script>
+<script src="gratuity.js?v=1"></script>
 <style>
 :root{
   --bg:#0a0f0d; --panel:#0f1714; --panel2:#13201b; --border:#1f3329;
@@ -81,6 +82,7 @@ label{display:block;font-size:12px;color:var(--muted);margin:0 0 5px 2px}
 .badge.haji{background:#2a1a05;color:#fbbf24}
 .badge.e69{background:#1a052a;color:#d8b4fe}
 .badge.akram{background:#2a1205;color:#fdba74}
+.badge.gratuity{background:#052a26;color:#5eead4}
 .badge.dividend{background:#052a1a;color:#6ee7b7}
 .badge.usainvest{background:#05122a;color:#93c5fd}
 .badge.remit{background:#2a0518;color:#f9a8d4}
@@ -580,6 +582,9 @@ async function backup(){
     ['e69_expenses','e69-expenses',['entry_date','category','amount','notes']],
     ['akram_funds','akram-funds',['fund_date','amount','notes']],
     ['akram_expenses','akram-expenses',['entry_date','category','amount','notes']],
+    ['gratuity_employees','gratuity-employees',['name','joining_date','active','notes']],
+    ['gratuity_entries','gratuity-entries',['month','employee_id','salary','pct','amount','notes']],
+    ['gratuity_payouts','gratuity-payouts',['pay_date','employee_id','mode','amount','asset_desc','notes']],
     ['dividend_entries','dividends',['received_date','company','amount','person','profile','bank']],
     ['dividend_persons','dividend-persons',['name','profile','active']],
     ['usa_investments','usa-investments',['invest_date','exchange','amount','person','notes']],
@@ -687,6 +692,7 @@ const NAV = [
   {k:'dividend', label:'Dividend CGT',ic:'💵',roles:['admin','dividend']},
   {k:'usainv',   label:'USA Investments',ic:'💹',roles:['admin','usainvest']},
   {k:'remit',    label:'Remittances',ic:'💱',roles:['admin','remit']},
+  {k:'gratuity', label:'Gratuity',ic:'🎁',roles:['admin','gratuity']},
   {k:'readybuy', label:'Ready to Buy',ic:'🛒',roles:['admin','futures','hedge']},
   {k:'psxstocks',label:'PSX Stocks', ic:'📊',roles:['admin','stocks']},
   {k:'usastocks',label:'USA Stocks', ic:'💹',roles:['admin','stocks']},
@@ -718,7 +724,7 @@ function go(k){
   document.querySelectorAll('.nav a').forEach(a=>a.classList.toggle('active',a.dataset.k===k));
   document.querySelector('.sidebar').classList.remove('open');
   ({dashboard:pageDashboard,alerts:pageAlerts,expenses:pageExpenses,funds:pageFunds,payouts:pagePayouts,
-    reports:pageReports,users:pageUsers,activity:pageActivity,equity:pageEquity,pkrexp:pagePkr,akramexp:pageAkram,riyalexp:pageRiyal,readybuy:pageBuy,psxstocks:pagePsxStocks,usastocks:pageUsaStocks,almeerpsx:pageAlmeer,hajiexp:pageHaji,e69exp:pageE69,dividend:pageDividend,usainv:pageUsaInv,remit:pageRemit,
+    reports:pageReports,users:pageUsers,activity:pageActivity,equity:pageEquity,pkrexp:pagePkr,akramexp:pageAkram,riyalexp:pageRiyal,readybuy:pageBuy,psxstocks:pagePsxStocks,usastocks:pageUsaStocks,almeerpsx:pageAlmeer,hajiexp:pageHaji,e69exp:pageE69,dividend:pageDividend,usainv:pageUsaInv,remit:pageRemit,gratuity:pageGratuity,
     simdash:()=>simPageDashboard(),simall:()=>simPageAll(),simupcoming:()=>simPageUpcoming(),simrenewals:()=>simPageRenewals(),simexpenses:()=>simPageExpenses(),simsettings:()=>simPageSettings()}[k])();
 }
 
@@ -1153,7 +1159,7 @@ async function pageUsers(){
       <td>${u.active?'<span class="pill paid">active</span>':'<span class="pill pending">disabled</span>'}</td>
       <td style="white-space:nowrap">
         <select ${isAdm?'disabled title="Admin role is locked"':''} onchange="setRole('${u.id}',this.value)" style="width:auto;display:inline-block;padding:5px 8px">
-          ${['pending','admin','expense','payout','equity','pkr','akram','riyal','futures','hedge','stocks','almeer','haji','e69','dividend','usainvest','remit','sim'].map(r=>`<option ${u.role===r?'selected':''}>${r}</option>`).join('')}
+          ${['pending','admin','expense','payout','equity','pkr','akram','riyal','futures','hedge','stocks','almeer','haji','e69','dividend','usainvest','remit','gratuity','sim'].map(r=>`<option ${u.role===r?'selected':''}>${r}</option>`).join('')}
         </select>
         ${isAdm?'':`<button class="btn ghost sm" onclick="toggleActive('${u.id}',${!u.active})">${u.active?'Disable':'Enable'}</button>`}
         <button class="btn gold sm" onclick="resetPw('${u.id}','${un}','${u.role}')">${isAdm?'Reset via email':'Reset PW'}</button>
@@ -1206,7 +1212,7 @@ function newUserModal(){
     <div class="field"><label>Password * (min 6 chars — default: same as username)</label>
       <input id="nu_pw" oninput="this.dataset.touched='1'"></div>
     <div class="field"><label>Role *</label><select id="nu_role">
-      ${['almeer','haji','e69','dividend','usainvest','remit','expense','payout','equity','pkr','akram','riyal','futures','hedge','stocks','sim','pending'].map(r=>`<option>${r}</option>`).join('')}</select></div>
+      ${['almeer','haji','e69','dividend','usainvest','remit','expense','payout','equity','pkr','akram','riyal','futures','hedge','stocks','gratuity','sim','pending'].map(r=>`<option>${r}</option>`).join('')}</select></div>
     <div style="font-size:12px;color:var(--muted);margin-bottom:8px">⚠️ Username/password create hote hi sirf EK BAAR dikhaya jayega — note kar lein.</div>
     <div class="row" style="justify-content:flex-end">
       <button class="btn ghost" onclick="closeModal()">Cancel</button>
