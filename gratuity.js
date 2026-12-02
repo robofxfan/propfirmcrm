@@ -9,7 +9,8 @@ const GRAT_PAY_MODES = ['Cash','Bank Transfer','Asset','Other'];
 let gratEmp = [], gratEnt = [], gratPay = [];
 
 const gMonthLabel = m => { if(!m) return ''; const [y,mm]=String(m).split('-'); const MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']; return (MN[Number(mm)-1]||mm)+' '+y; };
-const gThisMonth = () => new Date().toISOString().slice(0,7);
+const gToday = () => { const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }; // local (PKT) date
+const gThisMonth = () => gToday().slice(0,7);
 const gCalc = sal => Math.round((Number(sal)||0) * GRAT_PCT / 100);
 const gEmpName = id => (gratEmp.find(e=>e.id===id)||{}).name || '?';
 
@@ -227,7 +228,7 @@ function gratPayModal(){
     <div class="row"><div class="field" style="flex:1"><label>Employee *</label><select id="gp_emp" onchange="gratPayBal()">
         <option value="">Select...</option>${gratEmp.map(e=>`<option value="${e.id}">${esc(e.name)}</option>`).join('')}</select>
         <div id="gp_bal" style="font-size:12px;color:var(--muted);margin-top:4px"></div></div>
-      <div class="field" style="flex:1"><label>Date *</label><input id="gp_date" type="date" value="${new Date().toISOString().slice(0,10)}"></div></div>
+      <div class="field" style="flex:1"><label>Date *</label><input id="gp_date" type="date" value="${gToday()}"></div></div>
     <div class="row"><div class="field" style="flex:1"><label>Kis shakal mein *</label><select id="gp_mode" onchange="$('gp_assetW').style.display=this.value==='Asset'?'block':'none'">
         ${GRAT_PAY_MODES.map(o=>`<option>${o}</option>`).join('')}</select></div>
       <div class="field" style="flex:1"><label>Amount / value (PKR) *</label><input id="gp_amt" type="number" step="1"></div></div>
@@ -263,7 +264,7 @@ function gratStatement(id){
   const R=n=>'Rs '+(Number(n)||0).toLocaleString('en-US');
   const {jsPDF}=window.jspdf; const doc=new jsPDF();
   doc.setFontSize(15); doc.text('Gratuity Statement — '+e.name,14,16);
-  doc.setFontSize(10); doc.text('CNIC: '+(e.cnic||'-')+'   |   Joining: '+(e.joining_date||'-')+'   |   Rate: '+GRAT_PCT+'% of monthly salary   |   Generated: '+new Date().toISOString().slice(0,10),14,23);
+  doc.setFontSize(10); doc.text('CNIC: '+(e.cnic||'-')+'   |   Joining: '+(e.joining_date||'-')+'   |   Rate: '+GRAT_PCT+'% of monthly salary   |   Generated: '+gToday(),14,23);
   doc.autoTable({startY:28,head:[['Month','Salary','Gratuity ('+GRAT_PCT+'%)','Notes']],
     body:ents.map(r=>[gMonthLabel(r.month),R(r.salary),R(r.amount),r.notes||'']),foot:[['Total','',R(tG),'']],theme:'grid',styles:{fontSize:9}});
   if(pays.length) doc.autoTable({startY:doc.lastAutoTable.finalY+8,head:[['Payout date','Mode','Amount','Details']],
@@ -295,7 +296,7 @@ function gratInvoice(ids){
     doc.setFillColor(15,23,42); doc.rect(0,0,210,28,'F');
     doc.setTextColor(255,255,255); doc.setFontSize(18); doc.text('SALARY & GRATUITY INVOICE',14,13);
     doc.setFontSize(10); doc.text('Majid Ali  |  Prop Firm CRM',14,21);
-    doc.text('Invoice #: '+invNo,196,13,{align:'right'}); doc.text('Date: '+new Date().toISOString().slice(0,10),196,21,{align:'right'});
+    doc.text('Invoice #: '+invNo,196,13,{align:'right'}); doc.text('Date: '+gToday(),196,21,{align:'right'});
     doc.setTextColor(0,0,0);
     doc.autoTable({startY:36,theme:'plain',styles:{fontSize:11,cellPadding:2},columnStyles:{0:{fontStyle:'bold',cellWidth:45}},
       body:[['Employee',e.name||'-'],['CNIC',e.cnic||'-'],['Salary month',gMonthLabel(x.month)],['Joining date',e.joining_date||'-']]});
