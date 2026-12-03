@@ -164,6 +164,18 @@ td:has(> .em-hit.late){box-shadow:inset 3px 0 0 var(--gold)}
     <div class="field"><label>Username</label><input id="auEmail" placeholder="username" autocomplete="username"></div>
     <div class="field"><label>Password</label><input id="auPass" type="password" placeholder="••••••••" autocomplete="current-password"></div>
     <button class="btn" style="width:100%" id="authBtn" onclick="doAuth()">Login</button>
+    <p style="margin:10px 0 0;text-align:center"><a href="#" onclick="fpShow(true);return false" style="color:var(--muted);font-size:13px">🔑 Forgot password?</a></p>
+    <div id="fpBox" class="hidden" style="margin-top:14px;border-top:1px solid var(--border);padding-top:14px">
+      <div style="font-weight:700;margin-bottom:6px">Password recover karein</div>
+      <div class="sub" style="margin:0 0 10px;font-size:12px">1) Apna username likh kar "Code mangwayein" dabayein — code <b>admin</b> ke paas jayega.<br>2) Admin se code le kar neeche code aur naya password likhein.</div>
+      <div class="field"><label>Username</label><input id="fpUser" placeholder="username" autocomplete="username"></div>
+      <button class="btn ghost" style="width:100%" id="fpReqBtn" onclick="fpRequest()">📨 Code mangwayein</button>
+      <div class="field" style="margin-top:12px"><label>Admin se mila 6-digit code</label><input id="fpCode" inputmode="numeric" maxlength="6" placeholder="123456"></div>
+      <div class="field"><label>Naya password (kam az kam 6)</label><input id="fpPw" type="password" autocomplete="new-password"></div>
+      <div class="field"><label>Naya password dobara</label><input id="fpPw2" type="password" autocomplete="new-password"></div>
+      <button class="btn" style="width:100%" id="fpResetBtn" onclick="fpReset()">✅ Password badlein</button>
+      <p style="margin:10px 0 0;text-align:center"><a href="#" onclick="fpShow(false);return false" style="color:var(--muted);font-size:13px">← Wapas login</a></p>
+    </div>
     <p class="sub" style="margin-top:16px;margin-bottom:0">Accounts are created by the admin only.</p>
     <p class="sub" style="margin-top:12px;margin-bottom:0;font-size:11px;opacity:.6">Developed &amp; designed by <b>Majid Ali</b></p>
   </div>
@@ -633,8 +645,42 @@ async function doAuth(){
     if(error) throw error;
     try{localStorage.setItem('crm_login_at', String(Math.floor(Date.now()/1000)));}catch(e){}
     await boot();
-  }catch(e){ authMsg('Wrong username or password.'); }
+  }catch(e){
+    const msg=String((e&&e.message)||e||'');
+    if(/fetch|network|load failed|timeout/i.test(msg)) authMsg('Internet/connection ka masla: server tak pahunch nahi ho saki. Internet check karke dobara try karein (ya WiFi/mobile data badal kar).');
+    else authMsg('Wrong username or password.');
+  }
   $('authBtn').disabled=false;
+}
+
+/* ---- Forgot password: code admin ke paas jata hai (Users page), admin worker ko code deta hai ---- */
+function fpShow(on){ $('fpBox').classList.toggle('hidden',!on); if(on){ $('fpUser').value=$('auEmail').value.trim(); authMsg(''); } }
+async function fpRequest(){
+  const u=$('fpUser').value.trim(); if(!u){ authMsg('Username likhein.'); return; }
+  const b=$('fpReqBtn'); b.disabled=true;
+  try{
+    const {data,error}=await sb.rpc('request_pw_reset',{p_username:u});
+    if(error) throw error;
+    if(data==='wait') authMsg('Code abhi abhi mangwaya gaya hai — 1 minute baad dobara try karein.','ok');
+    else authMsg('✅ Request admin ko chali gayi hai. Admin se 6-digit code le kar neeche likhein (code 30 minute tak chalega).','ok');
+  }catch(e){ authMsg('Request nahi ja saki: '+((e&&e.message)||e)); }
+  b.disabled=false;
+}
+async function fpReset(){
+  const u=$('fpUser').value.trim(), c=$('fpCode').value.trim(), p1=$('fpPw').value, p2=$('fpPw2').value;
+  if(!u||!c){ authMsg('Username aur code likhein.'); return; }
+  if(p1.length<6){ authMsg('Password kam az kam 6 characters ka ho.'); return; }
+  if(p1!==p2){ authMsg('Dono password ek jaise nahi hain.'); return; }
+  const b=$('fpResetBtn'); b.disabled=true;
+  try{
+    const {data,error}=await sb.rpc('reset_pw_with_code',{p_username:u,p_code:c,p_new_pw:p1});
+    if(error) throw error;
+    const M={ok:'✅ Password badal gaya! Ab naye password se login karein.',wrong:'Code ghalat hai. Dobara check karein.',expired:'Code expire ho gaya ya mojood nahi. Naya code mangwayein.',
+      locked:'Bahut zyada ghalat koshishein — naya code mangwayein.',short:'Password kam az kam 6 characters ka ho.',invalid:'Ye username recover nahi ho sakta. Admin se rabta karein.'};
+    authMsg(M[data]||('Error: '+data), data==='ok'?'ok':'err');
+    if(data==='ok'){ $('auEmail').value=u; $('auPass').value=''; ['fpCode','fpPw','fpPw2'].forEach(id=>$(id).value=''); fpShow(false); authMsg(M.ok,'ok'); }
+  }catch(e){ authMsg('Error: '+((e&&e.message)||e)); }
+  b.disabled=false;
 }
 
 async function logout(){ await sb.auth.signOut(); location.reload(); }
@@ -763,6 +809,7 @@ async function boot(){
   }
   await loadTraders();
   const allowed = buildNav();
+  if(ME.role==='admin'){ pwReqBadge(); setInterval(()=>{ pwReqBadge(); if(CURRENT==='users') renderPwRequests(); },60000); }
   if(ME.role==='pending' || allowed.length===0){
     $('view').innerHTML = `<div class="panel" style="margin-top:40px;text-align:center">
       <h3 style="justify-content:center">⏳ Waiting for approval</h3>
@@ -1166,7 +1213,9 @@ async function pageUsers(){
     <div class="toolbar"><span class="grow"></span>
       <button class="btn danger" onclick="forceLogoutAll()">🚪 Signout all devices</button>
       <button class="btn" onclick="newUserModal()">➕ Add User</button></div>
+    <div id="pwReqPanel"></div>
     <div class="panel" style="padding:0"><div id="usrTable"></div></div>`;
+  renderPwRequests();
   const {data}=await sb.from('profiles').select('*').order('created_at');
   const rows=data||[];
   $('usrTable').innerHTML=`<table><thead><tr>
@@ -1209,6 +1258,27 @@ async function resetPw(id,uname,role){
   if(error){alert('Could not change password: '+error.message);return;}
   logAct('Reset password',uname);
   alert('Password updated for "'+uname+'". They can now log in with the new password.');
+}
+
+/* ---- Admin: password reset requests (code yahan dikhta hai, worker ko dein) ---- */
+async function renderPwRequests(){
+  if(!$('pwReqPanel')) return;
+  const {data}=await sb.from('pw_reset_codes').select('*').is('used_at',null).gt('expires_at',new Date().toISOString()).order('created_at',{ascending:false});
+  const rows=data||[];
+  $('pwReqPanel').innerHTML = rows.length ? `<div class="panel" style="border:1px solid #f59e0b"><h3>\u{1F511} Password reset requests (${rows.length})</h3>
+    <div class="sub" style="margin:0 0 8px;font-size:12px">Ye code sirf usi worker ko dein jis ne request ki hai. Code 30 minute tak chalta hai.</div>
+    <table><thead><tr><th>Username</th><th>Code</th><th>Requested</th><th>Expires</th></tr></thead><tbody>
+    ${rows.map(r=>`<tr><td><b>${esc(r.username)}</b></td><td style="font-size:20px;font-weight:800;letter-spacing:3px;color:#fbbf24">${esc(r.code)}</td>
+      <td>${new Date(r.created_at).toLocaleTimeString()}</td><td>${new Date(r.expires_at).toLocaleTimeString()}</td></tr>`).join('')}
+    </tbody></table></div>` : '';
+  pwReqBadge(rows.length);
+}
+async function pwReqBadge(n){
+  if(n===undefined){ if(!ME||ME.role!=='admin') return; const r=await sb.from('pw_reset_codes').select('id',{count:'exact',head:true}).is('used_at',null).gt('expires_at',new Date().toISOString()); n=r.count||0; }
+  const a=document.querySelector('.nav a[data-k="users"]'); if(!a) return;
+  let b=a.querySelector('.pwbadge'); if(!n){ if(b) b.remove(); return; }
+  if(!b){ b=document.createElement('span'); b.className='pwbadge'; b.style.cssText='margin-left:auto;background:#f59e0b;color:#111;border-radius:10px;padding:0 7px;font-size:11px;font-weight:800'; a.appendChild(b); }
+  b.textContent='\u{1F511} '+n;
 }
 
 /* ---- Admin: permanently delete a user ---- */
