@@ -191,8 +191,26 @@ td:has(> .em-hit.late){box-shadow:inset 3px 0 0 var(--gold)}
 
 <script>
 /* ============================================================ */
+/* ---- Network fallback: agar kisi ka ISP/network *.supabase.co tak na pahunche ("Failed to fetch"),
+   to wahi request apni site ke raste (/sbx -> Supabase, vercel.json rewrite) bheji jati hai. ---- */
+const SB_PROXY = location.origin + '/sbx';
+let SB_VIA_PROXY = (()=>{ try{ return localStorage.getItem('sbViaProxy')==='1'; }catch(e){ return false; } })();
+function sbProxyUrl(u){ return u.startsWith(SUPABASE_URL) ? SB_PROXY + u.slice(SUPABASE_URL.length) : u; }
+async function sbFetch(input, init){
+  const url = typeof input==='string' ? input : (input && input.url) || String(input);
+  if(!url.startsWith(SUPABASE_URL)) return fetch(input, init);
+  if(SB_VIA_PROXY) return fetch(sbProxyUrl(url), init);
+  try{ return await fetch(input, init); }
+  catch(e){
+    if(!(e instanceof TypeError)) throw e;            // sirf network failure par fallback
+    const r = await fetch(sbProxyUrl(url), init);
+    SB_VIA_PROXY = true; try{ localStorage.setItem('sbViaProxy','1'); }catch(_){}
+    console.warn('[CRM] Direct Supabase unreachable — using site proxy');
+    return r;
+  }
+}
 const sb = (SUPABASE_URL.startsWith('http'))
-  ? supabase.createClient(SUPABASE_URL, SUPABASE_ANON) : null;
+  ? supabase.createClient(SUPABASE_URL, SUPABASE_ANON, {global:{fetch:sbFetch}}) : null;
 let ME = null;            // profile {id,email,full_name,role,active}
 let USERMAP = {};         // admin-only: user id -> username (entry attribution)
 function entryMeta(x, dateKey){
@@ -1224,7 +1242,7 @@ async function saveNewUser(){
   if(pw.length<6){alert('Password must be at least 6 characters.');return;}
   const btn=$('nu_saveBtn'); if(btn){btn.disabled=true;btn.textContent='Creating...';}
   try{
-    const tmp=supabase.createClient(SUPABASE_URL,SUPABASE_ANON,{auth:{persistSession:false,autoRefreshToken:false}});
+    const tmp=supabase.createClient(SUPABASE_URL,SUPABASE_ANON,{auth:{persistSession:false,autoRefreshToken:false},global:{fetch:sbFetch}});
     const {data,error}=await tmp.auth.signUp({email:toEmail(uname),password:pw});
     if(error) throw error;
     const uid=data.user&&data.user.id;
