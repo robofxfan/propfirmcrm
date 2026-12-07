@@ -143,6 +143,18 @@ td:has(> .em-hit.late){box-shadow:inset 3px 0 0 var(--gold)}
 #emPop .em-r:last-child{border-bottom:none}
 #emPop .em-r span:first-child{color:var(--muted);white-space:nowrap}
 </style>
+<script>
+/* ---- Inspect Element / View Source rokna (deterrent). Asal hifazat database ke rules (RLS) se hai. ---- */
+(function(){
+  document.addEventListener('contextmenu',function(e){ e.preventDefault(); });
+  document.addEventListener('keydown',function(e){
+    var k=(e.key||'').toUpperCase(), c=e.ctrlKey||e.metaKey;
+    if(k==='F12' || (c&&e.shiftKey&&(k==='I'||k==='J'||k==='C'||k==='K')) || (e.metaKey&&e.altKey&&(k==='I'||k==='J'||k==='C'||k==='U')) || (c&&(k==='U'||k==='S'))){
+      e.preventDefault(); e.stopPropagation(); return false; }
+  },true);
+  document.addEventListener('dragstart',function(e){ if(e.target&&e.target.tagName==='IMG') e.preventDefault(); });
+})();
+</script>
 </head>
 <body>
 
@@ -647,8 +659,11 @@ async function doAuth(){
     await boot();
   }catch(e){
     const msg=String((e&&e.message)||e||'');
-    if(/fetch|network|load failed|timeout/i.test(msg)) authMsg('Internet/connection ka masla: server tak pahunch nahi ho saki. Internet check karke dobara try karein (ya WiFi/mobile data badal kar).');
-    else authMsg('Wrong username or password.');
+    if(/fetch|network|load failed|timeout/i.test(msg)) authMsg('Internet/connection ka masla: server tak pahunch nahi ho saki. Internet check karke dobara try karein (ya WiFi/mobile data badal kar). ['+msg+']');
+    else if(/invalid login credentials/i.test(msg)) authMsg('Username ya password ghalat hai. (Password mein capital/small letters ka farq hota hai.) Bhool gaye hain to neeche "Forgot password?" use karein.');
+    else if(/rate limit|too many/i.test(msg)) authMsg('Bahut zyada koshishein ho gayi hain — 5 minute baad dobara try karein.');
+    else if(/not confirmed/i.test(msg)) authMsg('Account abhi active nahi hua — admin se rabta karein.');
+    else authMsg('Login nahi ho saka: '+msg);
   }
   $('authBtn').disabled=false;
 }
@@ -691,8 +706,11 @@ async function checkForcedLogout(){
     const {data}=await sb.from('app_settings').select('value').eq('key','logout_epoch').maybeSingle();
     if(!data||!data.value) return;
     const epoch=Number(data.value)||0;
-    let mine=0; try{mine=Number(localStorage.getItem('crm_login_at')||0);}catch(e){}
-    if(mine<epoch){
+    // server ka login waqt (phone ki ghadi ghalat ho to bhi sahi chale)
+    let mine=0;
+    try{ const {data:{session}}=await sb.auth.getSession(); const t=session&&session.user&&session.user.last_sign_in_at; if(t) mine=Math.floor(Date.parse(t)/1000); }catch(e){}
+    if(!mine){ try{mine=Number(localStorage.getItem('crm_login_at')||0);}catch(e){} }
+    if(mine && mine<epoch){
       try{localStorage.removeItem('crm_login_at');}catch(e){}
       await sb.auth.signOut();
       alert('🔒 Admin ne tamam devices se logout kar diya hai. Dobara login karein.');
